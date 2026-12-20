@@ -8,5 +8,19 @@ window.VISUALIZATIONS = [
     "category": "Arrays & Hashing",
     "tags": [],
     "added": "2026-12-20"
+  },
+  {
+    "file": "visualizations/recursion/recursion_visualizer.html",
+    "title": "Recursion Visualizer",
+    "description": "Trace recursive function calls with a call stack and animated recursion tree.",
+    "category": "Recursion",
+    "tags": [
+      "recursion",
+      "call-stack",
+      "fibonacci",
+      "factorial",
+      "backtracking"
+    ],
+    "added": "2026-12-20"
   }
 ];

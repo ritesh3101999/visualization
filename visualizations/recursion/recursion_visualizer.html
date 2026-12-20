@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Trace recursive function calls with a call stack and animated recursion tree." />
+  <meta name="category" content="Recursion" />
+  <meta name="tags" content="recursion, call-stack, fibonacci, factorial, backtracking" />
+  <title>Recursion Visualizer</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg:#18191c; --card:#202124; --content:#282a2e; --border:#383b42;
+      --card-border:#303238; --fg:#e8eaed; --muted:#9aa0a6;
+      --code:#c6d4ff; --primary:#8ab4f8; --primary-fg:#13161b;
+      --success:#66d9a3; --warning:#f6c177; --error:#f28b82;
+      --shadow:0 8px 24px rgba(0,0,0,.35);
+    }
+    [data-theme="light"] {
+      --bg:#f4f5f7; --card:#fff; --content:#f8f9fa; --border:#d7dce2;
+      --card-border:#e5e8ed; --fg:#1f2328; --muted:#5f6672;
+      --code:#2b4c7e; --primary:#1a73e8; --primary-fg:#fff;
+      --success:#15803d; --warning:#b45309; --error:#c62828;
+      --shadow:0 6px 20px rgba(15,23,42,.08);
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; padding:20px 16px 32px; background:var(--bg); color:var(--fg);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Inter,Arial,sans-serif;
+      font-size:14px; line-height:1.5;
+    }
+    code, .mono { font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace; }
+    .container { max-width:1120px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+    .header { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+    .header h1 { margin:0; font-size:20px; font-weight:600; }
+    .subtitle { margin:4px 0 0; color:var(--muted); font-size:12.5px; }
+    .subtitle code { color:var(--code); }
+    .toolbar { display:flex; flex-wrap:wrap; gap:6px; }
+    .btn-chip {
+      padding:5px 10px; border-radius:7px; border:1px solid var(--border);
+      background:var(--card); color:var(--fg); font-size:12px; cursor:pointer;
+    }
+    .btn-chip:hover { border-color:var(--primary); }
+    .btn-chip.active { background:var(--primary); border-color:var(--primary); color:var(--primary-fg); font-weight:600; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:16px; overflow:hidden; box-shadow:var(--shadow); }
+    .stage {
+      min-height:430px; display:grid; grid-template-columns:minmax(220px,290px) minmax(0,1fr);
+      border-bottom:1px solid var(--card-border);
+    }
+    .stack-panel {
+      border-right:1px solid var(--card-border); background:color-mix(in srgb,var(--content) 50%,transparent);
+      padding:18px; display:flex; flex-direction:column; gap:10px;
+    }
+    .panel-title { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:12px; }
+    .panel-title strong { color:var(--fg); font-size:13px; }
+    .stack { display:flex; flex-direction:column-reverse; gap:7px; min-height:310px; justify-content:flex-start; }
+    .frame {
+      position:relative; border:1px solid var(--border); border-radius:9px; background:var(--card);
+      padding:9px 10px; transition:.25s ease; animation:frameIn .25s ease-out;
+    }
+    .frame.active { border-color:var(--primary); box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 18%,transparent); }
+    .frame.returned { border-color:var(--success); background:color-mix(in srgb,var(--success) 9%,var(--card)); }
+    .frame-base { border-color:var(--warning); }
+    .frame-name { display:flex; justify-content:space-between; gap:8px; font-size:12.5px; }
+    .frame-result { color:var(--success); font-weight:700; }
+    .frame-detail { color:var(--muted); font-size:11.5px; margin-top:3px; }
+    @keyframes frameIn { from { opacity:0; transform:translateY(8px) scale(.98); } }
+
+    .tree-panel { min-width:0; padding:16px 16px 12px; display:flex; flex-direction:column; }
+    .tree-scroll { flex:1; min-height:340px; overflow:auto; }
+    #tree { position:relative; min-width:520px; height:350px; }
+    .tree-edge { position:absolute; height:1.5px; transform-origin:left center; background:var(--border); transition:.25s ease; }
+    .tree-edge.active { background:var(--primary); height:2px; box-shadow:0 0 6px color-mix(in srgb,var(--primary) 50%,transparent); }
+    .node {
+      position:absolute; width:68px; height:42px; margin:-21px 0 0 -34px;
+      border:1px solid var(--border); border-radius:10px; background:var(--card);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      font-size:11.5px; transition:.25s ease; z-index:2;
+    }
+    .node-label { font-weight:700; }
+    .node-state { color:var(--muted); font-size:9.5px; line-height:1.1; }
+    .node.active { border-color:var(--primary); background:color-mix(in srgb,var(--primary) 16%,var(--card)); box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 15%,transparent); }
+    .node.returned { border-color:var(--success); background:color-mix(in srgb,var(--success) 12%,var(--card)); }
+    .node.base { border-color:var(--warning); }
+
+    .operation {
+      min-height:58px; display:flex; align-items:center; justify-content:center;
+      padding:10px 18px; border-bottom:1px solid var(--card-border); text-align:center;
+      background:var(--content);
+    }
+    .operation code { color:var(--code); }
+    .summary-strip {
+      display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-bottom:1px solid var(--card-border);
+      background:color-mix(in srgb,var(--content) 55%,transparent); text-align:center;
+    }
+    .stat { padding:12px 8px; }
+    .stat + .stat { border-left:1px solid var(--card-border); }
+    .stat-label { color:var(--muted); font-size:11.5px; }
+    .stat-value { font-size:14px; font-weight:600; color:var(--fg); }
+    .controls { padding:16px 20px 20px; display:flex; flex-direction:column; gap:14px; }
+    .slider-header { display:flex; justify-content:space-between; color:var(--muted); font-size:12px; }
+    .slider-title { color:var(--fg); font-weight:500; }
+    .playback-row { display:flex; align-items:center; gap:10px; }
+    .icon-btn {
+      width:36px; height:36px; flex-shrink:0; border-radius:9999px; border:1px solid var(--border);
+      background:var(--content); color:var(--fg); display:flex; align-items:center; justify-content:center; cursor:pointer;
+    }
+    .icon-btn:hover:not(:disabled) { border-color:var(--primary); }
+    .icon-btn:disabled { opacity:.38; cursor:not-allowed; }
+    .icon-btn-primary { background:var(--primary); border-color:var(--primary); color:var(--primary-fg); }
+    input[type=range] {
+      -webkit-appearance:none; appearance:none; flex:1; min-width:0; height:6px;
+      border-radius:9999px; outline:none; cursor:pointer;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:var(--primary);
+      border:2px solid var(--card); cursor:pointer;
+    }
+    .readout { font-size:12px; color:var(--muted); min-width:42px; text-align:right; }
+    .lower-controls { display:grid; grid-template-columns:1fr auto; gap:16px; align-items:end; }
+    .field { display:flex; flex-direction:column; gap:5px; }
+    .field-label { color:var(--muted); font-size:12px; }
+    .number-input {
+      width:110px; padding:8px 10px; border-radius:8px; border:1px solid var(--border);
+      background:var(--content); color:var(--fg); font-size:13px;
+    }
+    .number-input:focus { outline:none; border-color:var(--primary); }
+    .speed-row { display:flex; align-items:center; gap:6px; color:var(--muted); font-size:12px; }
+    .speed-btn { padding:3px 8px; border-radius:6px; border:1px solid var(--border); background:transparent; color:var(--muted); cursor:pointer; }
+    .speed-active { border-color:var(--primary); color:var(--primary); background:color-mix(in srgb,var(--primary) 12%,transparent); }
+    .footer-ref {
+      background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 18px;
+      display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; color:var(--muted); font-size:12px;
+    }
+    .footer-ref strong { color:var(--fg); }
+    @media(max-width:720px) {
+      .stage { grid-template-columns:1fr; }
+      .stack-panel { border-right:0; border-bottom:1px solid var(--card-border); }
+      .stack { min-height:120px; max-height:220px; overflow-y:auto; }
+      #tree { min-width:520px; }
+      .lower-controls { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Recursion Visualizer</h1>
+        <p class="subtitle">Trace <code class="mono">function calls</code>, <code class="mono">base cases</code>, and <code class="mono">return values</code>.</p>
+      </div>
+      <div class="toolbar">
+        <button id="mode-fibonacci" type="button" class="btn-chip active">Fibonacci</button>
+        <button id="mode-factorial" type="button" class="btn-chip">Factorial</button>
+        <button id="theme-toggle" type="button" class="btn-chip">Light mode</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="stage">
+        <aside class="stack-panel">
+          <div class="panel-title"><strong>Call Stack</strong><span id="stack-depth">depth 0</span></div>
+          <div id="stack" class="stack"></div>
+        </aside>
+        <section class="tree-panel">
+          <div class="panel-title"><strong id="tree-title">Recursion Tree</strong><span id="tree-count">0 nodes</span></div>
+          <div class="tree-scroll"><div id="tree"></div></div>
+        </section>
+      </div>
+
+      <div class="operation"><code id="operation">Ready to trace fib(n)</code></div>
+
+      <div class="summary-strip">
+        <div class="stat"><div class="stat-label">Step</div><div id="stat-step" class="stat-value mono">0 / 0</div></div>
+        <div class="stat"><div class="stat-label">State</div><div id="stat-state" class="stat-value">Ready</div></div>
+        <div class="stat"><div class="stat-label">Final Result</div><div id="stat-result" class="stat-value mono">--</div></div>
+      </div>
+
+      <div class="controls">
+        <div>
+          <div class="slider-header"><span class="slider-title">Execution Step</span><span>Shortcuts: ← / → to step, Space to play</span></div>
+          <div class="playback-row">
+            <button id="btn-reset" type="button" class="icon-btn" title="Reset" aria-label="Reset">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="5" x2="6" y2="19"/><polygon points="18 5 9 12 18 19 18 5" fill="currentColor"/></svg>
+            </button>
+            <button id="btn-prev" type="button" class="icon-btn" title="Previous" aria-label="Previous">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <input id="step-slider" type="range" min="0" max="0" value="0" />
+            <button id="btn-next" type="button" class="icon-btn" title="Next" aria-label="Next">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+            <button id="btn-play" type="button" class="icon-btn icon-btn-primary" title="Play" aria-label="Play">
+              <svg id="play-icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <span id="readout" class="readout mono">0/0</span>
+          </div>
+        </div>
+        <div class="lower-controls">
+          <div class="field">
+            <label class="field-label" for="n-input" id="input-label">n = 5</label>
+            <input id="n-input" class="number-input mono" type="number" min="0" max="10" value="5" />
+          </div>
+          <div class="speed-row">
+            <span>Speed</span>
+            <button type="button" class="speed-btn" data-speed="900">0.5x</button>
+            <button type="button" class="speed-btn speed-active" data-speed="550">1x</button>
+            <button type="button" class="speed-btn" data-speed="220">2x</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="footer-ref">
+      <span id="complexity"><strong>Time:</strong> O(2^n) &nbsp;&nbsp; <strong>Space:</strong> O(n)</span>
+      <code id="code-ref" class="mono">fib(n) = fib(n-1) + fib(n-2)</code>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const themeKey = "recursion_viz_theme";
+      const themeBtn = document.getElementById("theme-toggle");
+      const modeFib = document.getElementById("mode-fibonacci");
+      const modeFact = document.getElementById("mode-factorial");
+      const nInput = document.getElementById("n-input");
+      const inputLabel = document.getElementById("input-label");
+      const slider = document.getElementById("step-slider");
+      const readout = document.getElementById("readout");
+      const stackEl = document.getElementById("stack");
+      const treeEl = document.getElementById("tree");
+      const operationEl = document.getElementById("operation");
+      const statStep = document.getElementById("stat-step");
+      const statState = document.getElementById("stat-state");
+      const statResult = document.getElementById("stat-result");
+      const stackDepth = document.getElementById("stack-depth");
+      const treeCount = document.getElementById("tree-count");
+      const treeTitle = document.getElementById("tree-title");
+      const playIcon = document.getElementById("play-icon");
+      let mode = "fibonacci";
+      let stepIndex = 0;
+      let events = [];
+      let nodes = [];
+      let timer = null;
+      let speed = 550;
+
+      function applyTheme(theme) {
+        root.setAttribute("data-theme", theme);
+        themeBtn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+        try { localStorage.setItem(themeKey, theme); } catch (_) {}
+      }
+      let saved = "dark";
+      try { saved = localStorage.getItem(themeKey) || "dark"; } catch (_) {}
+      applyTheme(saved);
+      themeBtn.addEventListener("click", () => applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+
+      function stop() {
+        if (timer) clearInterval(timer);
+        timer = null;
+        playIcon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+      }
+
+      function setMode(next) {
+        stop();
+        mode = next;
+        modeFib.classList.toggle("active", mode === "fibonacci");
+        modeFact.classList.toggle("active", mode === "factorial");
+        nInput.max = mode === "fibonacci" ? "8" : "8";
+        nInput.value = mode === "fibonacci" ? "5" : "5";
+        inputLabel.textContent = "n = " + nInput.value;
+        treeTitle.textContent = mode === "fibonacci" ? "Fibonacci Recursion Tree" : "Factorial Recursion Tree";
+        document.getElementById("complexity").innerHTML = mode === "fibonacci"
+          ? "<strong>Time:</strong> O(2^n) &nbsp;&nbsp; <strong>Space:</strong> O(n)"
+          : "<strong>Time:</strong> O(n) &nbsp;&nbsp; <strong>Space:</strong> O(n)";
+        document.getElementById("code-ref").textContent = mode === "fibonacci"
+          ? "fib(n) = fib(n-1) + fib(n-2)"
+          : "fact(n) = n * fact(n-1)";
+        build();
+      }
+      modeFib.addEventListener("click", () => setMode("fibonacci"));
+      modeFact.addEventListener("click", () => setMode("factorial"));
+
+      function cloneFrames(frames) { return frames.map(f => ({ ...f })); }
+      function pushEvent(list, type, payload) { list.push({ type, ...payload }); }
+
+      function buildFib(n) {
+        events = [];
+        nodes = [];
+        let frames = [];
+        let finalResult = null;
+        let id = 0;
+
+        function addNode(label, arg, parent) {
+          const node = { id: id++, label, arg, parent, state:"waiting", result:null };
+          nodes.push(node);
+          return node;
+        }
+        const rootNode = addNode("fib(" + n + ")", n, null);
+
+        function fib(arg, parent, depth, node) {
+          node.state = "active";
+          frames.push({ name:"fib(" + arg + ")", detail:depth === 0 ? "top-level call" : "recursive call", state:"active", result:null, nodeId:node.id });
+          pushEvent(events,"enter",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:node.id, state:"Calling", operation:"Enter <code>fib(" + arg + ")</code>" });
+
+          if (arg <= 1) {
+            frames[frames.length - 1].state = "returned";
+            frames[frames.length - 1].result = arg;
+            node.state = "returned"; node.result = arg;
+            pushEvent(events,"return",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:node.id, state:"Base case", operation:"Base case reached: <code>return " + arg + "</code>", result:arg });
+            frames.pop();
+            pushEvent(events,"pop",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:null, state:"Unwinding", operation:"<code>fib(" + arg + ")</code> returned <strong>" + arg + "</strong>" });
+            return arg;
+          }
+
+          const left = addNode("fib(" + (arg - 1) + ")", arg - 1, node.id);
+          const right = addNode("fib(" + (arg - 2) + ")", arg - 2, node.id);
+
+          node.state = "active";
+          const a = fib(arg - 1, node.id, depth + 1, left);
+          const b = fib(arg - 2, node.id, depth + 1, right);
+          const value = a + b;
+          frames[frames.length - 1].detail = "combine " + a + " + " + b;
+          frames[frames.length - 1].state = "returned";
+          frames[frames.length - 1].result = value;
+          node.state = "returned"; node.result = value;
+          pushEvent(events,"combine",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:node.id, state:"Combining", operation:"<code>return " + a + " + " + b + " = " + value + "</code>", result:value });
+          frames.pop();
+          pushEvent(events,"pop",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:null, state:"Unwinding", operation:"<code>fib(" + arg + ")</code> returned <strong>" + value + "</strong>" });
+          return value;
+        }
+        finalResult = fib(n, null, 0, rootNode);
+        pushEvent(events,"done",{ frames:[], nodes:cloneNodes(), activeNode:null, state:"Complete", operation:"Top-level call finished with <strong>" + finalResult + "</strong>", result:finalResult });
+        return { events, finalResult, count:nodes.length };
+      }
+
+      function buildFactorial(n) {
+        events = [];
+        nodes = [];
+        let frames = [];
+        let finalResult = null;
+        let id = 0;
+        function addNode(arg, parent) {
+          const node = { id:id++, label:"fact(" + arg + ")", arg, parent, state:"waiting", result:null };
+          nodes.push(node);
+          return node;
+        }
+        const rootNode = addNode(n, null);
+        function fact(arg, parent, depth, node) {
+          node.state = "active";
+          frames.push({ name:"fact(" + arg + ")", detail:depth === 0 ? "top-level call" : "recursive call", state:"active", result:null, nodeId:node.id });
+          pushEvent(events,"enter",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:node.id, state:"Calling", operation:"Enter <code>fact(" + arg + ")</code>" });
+          if (arg === 0) {
+            frames[frames.length - 1].state = "returned"; frames[frames.length - 1].result = 1;
+            node.state = "returned"; node.result = 1;
+            pushEvent(events,"return",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:node.id, state:"Base case", operation:"Base case reached: <code>return 1</code>", result:1 });
+            frames.pop();
+            pushEvent(events,"pop",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:null, state:"Unwinding", operation:"<code>fact(0)</code> returned <strong>1</strong>" });
+            return 1;
+          }
+          const child = addNode(arg - 1, node.id);
+          const valueBelow = fact(arg - 1, node.id, depth + 1, child);
+          const value = arg * valueBelow;
+          frames[frames.length - 1].detail = "multiply " + arg + " * " + valueBelow;
+          frames[frames.length - 1].state = "returned";
+          frames[frames.length - 1].result = value;
+          node.state = "returned"; node.result = value;
+          pushEvent(events,"combine",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:node.id, state:"Combining", operation:"<code>return " + arg + " * " + valueBelow + " = " + value + "</code>", result:value });
+          frames.pop();
+          pushEvent(events,"pop",{ frames:cloneFrames(frames), nodes:cloneNodes(), activeNode:null, state:"Unwinding", operation:"<code>fact(" + arg + ")</code> returned <strong>" + value + "</strong>" });
+          return value;
+        }
+        finalResult = fact(n, null, 0, rootNode);
+        pushEvent(events,"done",{ frames:[], nodes:cloneNodes(), activeNode:null, state:"Complete", operation:"Top-level call finished with <strong>" + finalResult + "</strong>", result:finalResult });
+        return { events, finalResult, count:nodes.length };
+      }
+
+      function cloneNodes() { return nodes.map(n => ({ ...n })); }
+
+      function layoutNodes(snapshotNodes) {
+        if (!snapshotNodes.length) return;
+        const children = new Map();
+        snapshotNodes.forEach(n => {
+          if (n.parent !== null) {
+            if (!children.has(n.parent)) children.set(n.parent, []);
+            children.get(n.parent).push(n);
+          }
+        });
+        const positions = new Map();
+        let leafIndex = 0;
+        const width = Math.max(520, snapshotNodes.length * 58);
+        const maxDepth = Math.max(...snapshotNodes.map(n => depthOf(n)));
+        treeEl.style.width = width + "px";
+        treeEl.style.height = Math.max(350, 48 + maxDepth * 92 + 50) + "px";
+        function depthOf(n) {
+          let d = 0, cur = n;
+          while (cur.parent !== null) {
+            d++;
+            cur = snapshotNodes.find(x => x.id === cur.parent);
+            if (!cur) break;
+          }
+          return d;
+        }
+        snapshotNodes.forEach(n => {
+          const d = depthOf(n);
+          const kids = children.get(n.id) || [];
+          if (!kids.length) {
+            positions.set(n.id, { x:(leafIndex++ + .5) * (width / Math.max(1, countLeaves(snapshotNodes, children))), y:48 + d * 92 });
+          }
+        });
+        function countLeaves(list, ch) { let c=0; list.forEach(n => { if (!(ch.get(n.id)||[]).length) c++; }); return c; }
+        function place(n) {
+          if (positions.has(n.id)) return positions.get(n.id);
+          const kids = children.get(n.id) || [];
+          if (kids.length) kids.forEach(place);
+          const xs = kids.map(k => positions.get(k.id).x);
+          const x = xs.length ? (xs[0] + xs[xs.length - 1]) / 2 : width / 2;
+          const p = { x, y:48 + depthOf(n) * 92 };
+          positions.set(n.id,p);
+          return p;
+        }
+        snapshotNodes.filter(n => n.parent === null).forEach(place);
+        snapshotNodes.forEach(n => {
+          const p = positions.get(n.id);
+          n._x = p.x; n._y = p.y;
+        });
+      }
+
+      function renderTree(snapshotNodes, activeNode) {
+        treeEl.innerHTML = "";
+        if (!snapshotNodes.length) return;
+        layoutNodes(snapshotNodes);
+        snapshotNodes.forEach(n => {
+          if (n.parent !== null) {
+            const parent = snapshotNodes.find(x => x.id === n.parent);
+            if (!parent) return;
+            const dx = n._x - parent._x, dy = n._y - parent._y;
+            const len = Math.sqrt(dx*dx + dy*dy);
+            const angle = Math.atan2(dy,dx) * 180 / Math.PI;
+            const edge = document.createElement("div");
+            edge.className = "tree-edge" + ((n.id === activeNode || parent.id === activeNode) ? " active" : "");
+            edge.style.left = parent._x + "px";
+            edge.style.top = parent._y + "px";
+            edge.style.width = len + "px";
+            edge.style.transform = "rotate(" + angle + "deg)";
+            treeEl.appendChild(edge);
+          }
+        });
+        snapshotNodes.forEach(n => {
+          const node = document.createElement("div");
+          node.className = "node" +
+            (n.state === "returned" ? " returned" : n.state === "active" ? " active" : "") +
+            (n.arg <= 1 && mode === "fibonacci" || n.arg === 0 && mode === "factorial" ? " base" : "");
+          node.style.left = n._x + "px";
+          node.style.top = n._y + "px";
+          node.innerHTML = '<span class="node-label mono">' + n.label + '</span><span class="node-state">' +
+            (n.result !== null ? "returns " + n.result : n.state === "active" ? "executing" : n.state === "waiting" ? "waiting" : "base") +
+            '</span>';
+          treeEl.appendChild(node);
+        });
+        treeCount.textContent = snapshotNodes.length + " nodes";
+      }
+
+      function renderStack(frames) {
+        stackEl.innerHTML = "";
+        frames.forEach((frame, i) => {
+          const el = document.createElement("div");
+          el.className = "frame" + (i === frames.length - 1 ? " active" : "") + (frame.state === "returned" ? " returned" : "");
+          if ((mode === "fibonacci" && /fib\(([01])\)/.test(frame.name)) || (mode === "factorial" && frame.name === "fact(0)")) el.classList.add("frame-base");
+          el.innerHTML = '<div class="frame-name mono"><span>' + frame.name + '</span>' +
+            (frame.result !== null ? '<span class="frame-result">' + frame.result + '</span>' : '') +
+            '</div><div class="frame-detail">' + frame.detail + '</div>';
+          stackEl.appendChild(el);
+        });
+        stackDepth.textContent = "depth " + frames.length;
+      }
+
+      function build() {
+        stop();
+        let n = parseInt(nInput.value, 10);
+        if (!Number.isFinite(n)) n = 5;
+        n = Math.max(0, Math.min(n, 8));
+        nInput.value = n;
+        inputLabel.textContent = "n = " + n;
+        const built = mode === "fibonacci" ? buildFib(n) : buildFactorial(n);
+        events = built.events;
+        stepIndex = 0;
+        slider.max = Math.max(0, events.length - 1);
+        slider.value = 0;
+        statResult.textContent = "--";
+        render();
+      }
+
+      function render() {
+        const ev = events[stepIndex] || { frames:[], nodes:[], activeNode:null, state:"Ready", operation:"Ready", result:null };
+        renderStack(ev.frames || []);
+        renderTree(ev.nodes || [], ev.activeNode);
+        operationEl.innerHTML = ev.operation || "Ready";
+        statStep.textContent = stepIndex + " / " + (events.length - 1);
+        readout.textContent = (stepIndex) + "/" + (events.length - 1);
+        statState.textContent = ev.state || "Ready";
+        statResult.textContent = ev.type === "done" && ev.result !== null ? ev.result : "--";
+        slider.value = stepIndex;
+        document.getElementById("btn-prev").disabled = stepIndex === 0;
+        document.getElementById("btn-next").disabled = stepIndex >= events.length - 1;
+      }
+
+      function go(delta) {
+        stepIndex = Math.max(0, Math.min(events.length - 1, stepIndex + delta));
+        render();
+        if (stepIndex >= events.length - 1) stop();
+      }
+
+      document.getElementById("btn-reset").addEventListener("click", () => { stop(); stepIndex = 0; render(); });
+      document.getElementById("btn-prev").addEventListener("click", () => { stop(); go(-1); });
+      document.getElementById("btn-next").addEventListener("click", () => { stop(); go(1); });
+      document.getElementById("btn-play").addEventListener("click", () => {
+        if (timer) { stop(); return; }
+        if (stepIndex >= events.length - 1) stepIndex = 0;
+        playIcon.innerHTML = '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>';
+        render();
+        timer = setInterval(() => go(1), speed);
+      });
+      slider.addEventListener("input", () => { stop(); stepIndex = parseInt(slider.value,10); render(); });
+      nInput.addEventListener("change", build);
+      document.querySelectorAll(".speed-btn").forEach(btn => btn.addEventListener("click", () => {
+        speed = parseInt(btn.dataset.speed,10);
+        document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("speed-active"));
+        btn.classList.add("speed-active");
+        if (timer) { stop(); document.getElementById("btn-play").click(); }
+      }));
+      document.addEventListener("keydown", (e) => {
+        if (e.target === nInput) return;
+        if (e.key === "ArrowLeft") { stop(); go(-1); }
+        if (e.key === "ArrowRight") { stop(); go(1); }
+        if (e.code === "Space") { e.preventDefault(); document.getElementById("btn-play").click(); }
+      });
+      build();
+    })();
+  </script>
+</body>
+</html>
