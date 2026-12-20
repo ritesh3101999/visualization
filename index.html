@@ -338,14 +338,14 @@
     <footer class="guide-card">
       <div>
         <strong>Adding a new visualization:</strong>
-        Drop any <code>.html</code> file into the project root or <code>visualizations/</code>, then run
-        <code>python3 sync.py</code> to auto-link it here.
+        Drop any <code>.html</code> file into <code>visualizations/&lt;topic&gt;/</code> (or root), then run
+        <code>python3 scripts/sync.py</code> to auto-link it here.
       </div>
       <div class="mono">Ctrl/Cmd + Click opens in new tab</div>
     </footer>
   </div>
 
-  <script src="visualizations.js"></script>
+  <script src="assets/visualizations.js"></script>
   <script>
     (function () {
       const rootEl = document.documentElement;
@@ -436,7 +436,7 @@
           gridEl.innerHTML = `
             <div class="empty-state" style="grid-column: 1 / -1;">
               ${items.length === 0
-                ? 'No visualizations indexed yet. Run <code class="mono">python3 sync.py</code> after adding an HTML file.'
+                ? 'No visualizations indexed yet. Run <code class="mono">python3 scripts/sync.py</code> after adding an HTML file.'
                 : 'No visualizations match your current search or category filter.'}
             </div>
           `;
