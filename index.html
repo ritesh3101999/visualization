@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visualization Hub</title>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg: #18191c;
+      --card: #202124;
+      --content: #282a2e;
+      --border: #383b42;
+      --card-border: #303238;
+      --fg: #e8eaed;
+      --muted: #9aa0a6;
+      --code: #c6d4ff;
+      --primary: #8ab4f8;
+      --primary-fg: #13161b;
+      --success: #66d9a3;
+      --warning: #f6c177;
+      --error: #f28b82;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --content: #f8f9fa;
+      --border: #d7dce2;
+      --card-border: #e5e8ed;
+      --fg: #1f2328;
+      --muted: #5f6672;
+      --code: #2b4c7e;
+      --primary: #1a73e8;
+      --primary-fg: #ffffff;
+      --success: #15803d;
+      --warning: #b45309;
+      --error: #c62828;
+      --shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .container {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-chip {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--fg);
+      font-size: 12.5px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+      font-weight: 600;
+    }
+
+    .controls-bar {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .search-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1 1 240px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--content);
+      color: var(--fg);
+      font-size: 13.5px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .count-badge {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--card-border);
+      background: var(--content);
+      white-space: nowrap;
+    }
+
+    .filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .viz-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+      transition: transform 0.14s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .viz-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--primary);
+      box-shadow: var(--shadow);
+    }
+
+    .viz-top {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .viz-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .category-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--primary);
+      border: 1px solid color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+
+    .date-label {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .viz-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--fg);
+    }
+
+    .viz-desc {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .viz-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag-chip {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--content);
+      border: 1px solid var(--card-border);
+      color: var(--muted);
+    }
+
+    .viz-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--card-border);
+      font-size: 12px;
+    }
+
+    .file-path {
+      color: var(--code);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .open-link {
+      color: var(--primary);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      background: var(--card);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 32px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    .guide-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .guide-card code {
+      color: var(--code);
+      background: var(--content);
+      padding: 2px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--card-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Visualization Hub</h1>
+        <p class="subtitle">
+          Interactive HTML visualizations for understanding algorithms, data structures, and concepts.
+        </p>
+      </div>
+      <div class="toolbar">
+        <button type="button" id="theme-toggle" class="btn-chip" title="Toggle light/dark theme">Light mode</button>
+      </div>
+    </header>
+
+    <section class="controls-bar" aria-label="Filter visualizations">
+      <div class="search-row">
+        <input
+          id="search-input"
+          class="search-input"
+          type="search"
+          placeholder="Search by title, description, tag, or filename..."
+          autocomplete="off"
+        />
+        <span id="count-badge" class="count-badge mono">0 visualizations</span>
+      </div>
+      <div id="filters-row" class="filters-row" role="group" aria-label="Category filters"></div>
+    </section>
+
+    <main id="viz-grid" class="grid" aria-live="polite"></main>
+
+    <footer class="guide-card">
+      <div>
+        <strong>Adding a new visualization:</strong>
+        Drop any <code>.html</code> file into the project root or <code>visualizations/</code>, then run
+        <code>python3 sync.py</code> to auto-link it here.
+      </div>
+      <div class="mono">Ctrl/Cmd + Click opens in new tab</div>
+    </footer>
+  </div>
+
+  <script src="visualizations.js"></script>
+  <script>
+    (function () {
+      const rootEl = document.documentElement;
+      const themeBtn = document.getElementById("theme-toggle");
+      const searchInput = document.getElementById("search-input");
+      const filtersRow = document.getElementById("filters-row");
+      const gridEl = document.getElementById("viz-grid");
+      const countBadge = document.getElementById("count-badge");
+
+      const THEME_KEY = "viz_hub_theme";
+      let activeCategory = "All";
+
+      function applyTheme(theme) {
+        rootEl.setAttribute("data-theme", theme);
+        themeBtn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (_) {}
+      }
+
+      const savedTheme = (() => {
+        try {
+          return localStorage.getItem(THEME_KEY) || "dark";
+        } catch (_) {
+          return "dark";
+        }
+      })();
+      applyTheme(savedTheme);
+
+      themeBtn.addEventListener("click", () => {
+        const next = rootEl.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+
+      const items = Array.isArray(window.VISUALIZATIONS) ? window.VISUALIZATIONS : [];
+
+      function getCategories() {
+        const cats = new Set(["All"]);
+        items.forEach((item) => {
+          if (item.category) cats.add(item.category);
+        });
+        return Array.from(cats);
+      }
+
+      function renderFilters() {
+        filtersRow.innerHTML = "";
+        getCategories().forEach((cat) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-chip" + (cat === activeCategory ? " active" : "");
+          btn.textContent = cat;
+          btn.addEventListener("click", () => {
+            activeCategory = cat;
+            renderFilters();
+            renderGrid();
+          });
+          filtersRow.appendChild(btn);
+        });
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = String(str ?? "");
+        return div.innerHTML;
+      }
+
+      function renderGrid() {
+        const query = searchInput.value.trim().toLowerCase();
+        const filtered = items.filter((item) => {
+          const catMatch = activeCategory === "All" || item.category === activeCategory;
+          if (!catMatch) return false;
+          if (!query) return true;
+          const haystack = [
+            item.title,
+            item.description,
+            item.category,
+            item.file,
+            ...(Array.isArray(item.tags) ? item.tags : []),
+          ]
+            .join(" ")
+            .toLowerCase();
+          return haystack.includes(query);
+        });
+
+        countBadge.textContent = `${filtered.length} / ${items.length} visualization${items.length === 1 ? "" : "s"}`;
+
+        if (filtered.length === 0) {
+          gridEl.innerHTML = `
+            <div class="empty-state" style="grid-column: 1 / -1;">
+              ${items.length === 0
+                ? 'No visualizations indexed yet. Run <code class="mono">python3 sync.py</code> after adding an HTML file.'
+                : 'No visualizations match your current search or category filter.'}
+            </div>
+          `;
+          return;
+        }
+
+        gridEl.innerHTML = filtered
+          .map((item) => {
+            const tagsHtml = Array.isArray(item.tags) && item.tags.length
+              ? `<div class="viz-tags">${item.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join("")}</div>`
+              : "";
+            const dateHtml = item.added ? `<span class="date-label mono">${escapeHtml(item.added)}</span>` : "";
+
+            return `
+              <a class="viz-card" href="${escapeHtml(item.file)}">
+                <div class="viz-top">
+                  <div class="viz-meta-row">
+                    <span class="category-pill">${escapeHtml(item.category || "Algorithms")}</span>
+                    ${dateHtml}
+                  </div>
+                  <h2 class="viz-title">${escapeHtml(item.title)}</h2>
+                  <p class="viz-desc">${escapeHtml(item.description || "")}</p>
+                  ${tagsHtml}
+                </div>
+                <div class="viz-footer">
+                  <span class="file-path mono" title="${escapeHtml(item.file)}">${escapeHtml(item.file)}</span>
+                  <span class="open-link">Open &rarr;</span>
+                </div>
+              </a>
+            `;
+          })
+          .join("");
+      }
+
+      searchInput.addEventListener("input", renderGrid);
+      renderFilters();
+      renderGrid();
+    })();
+  </script>
+</body>
+</html>

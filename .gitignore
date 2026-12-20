@@ -1,0 +1,16 @@
+# Build & IDE artifacts
+build/
+.gradle/
+local.properties
+.antigravitycli/
+*.class
+__pycache__/
+*.py[cod]
+.env
+.env.*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
